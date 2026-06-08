@@ -1,0 +1,1 @@
+- [Video Translator project](video-translator-project.md) — مترجم الفيديو: faster-whisper + Edge TTS Arabic translator, parallel per-sentence processing, no database needed.
