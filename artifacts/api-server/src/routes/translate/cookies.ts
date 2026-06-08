@@ -1,9 +1,20 @@
-import { writeFile, unlink, access } from "fs/promises";
+import { writeFile, unlink, access, readFile } from "fs/promises";
 import { join } from "path";
 import { tmpdir } from "os";
 import { constants } from "fs";
+import { execFile } from "child_process";
+import { promisify } from "util";
+
+const execFileAsync = promisify(execFile);
 
 const COOKIES_FILE = join(tmpdir(), "yt-cookies.txt");
+
+export interface CookieInfo {
+  isLoggedIn: boolean;
+  timezone:   string | null;
+  expiryDate: string | null;
+  lineCount:  number;
+}
 
 export function getCookiesPath(): string {
   return COOKIES_FILE;
@@ -18,7 +29,56 @@ export async function hasCookies(): Promise<boolean> {
   }
 }
 
-export async function saveCookies(content: string): Promise<void> {
+export function extractCookieInfo(content: string): CookieInfo {
+  const lines = content.split("\n").filter(l => l.trim() && !l.startsWith("#"));
+  let isLoggedIn     = false;
+  let timezone:   string | null = null;
+  let expiryTs:   number | null = null;
+
+  for (const line of lines) {
+    const parts = line.split("\t");
+    if (parts.length < 7) continue;
+    const expiry = parts[4];
+    const name   = parts[5];
+    const value  = parts[6] ?? "";
+
+    if (["LOGIN_INFO", "SAPISID", "__Secure-1PAPISID", "SID"].includes(name)) {
+      isLoggedIn = true;
+    }
+
+    if (name === "PREF") {
+      const m = value.match(/tz=([^&]+)/);
+      if (m) timezone = m[1].replace(".", "/");
+    }
+
+    if ((name === "SID" || name === "__Secure-1PSID") && !expiryTs) {
+      const ts = parseInt(expiry, 10);
+      if (!isNaN(ts) && ts > 1_000_000_000) expiryTs = ts;
+    }
+  }
+
+  let expiryDate: string | null = null;
+  if (expiryTs) {
+    try {
+      expiryDate = new Date(expiryTs * 1000).toLocaleDateString("ar-EG", {
+        year: "numeric", month: "long", day: "numeric",
+      });
+    } catch { /* ignore */ }
+  }
+
+  return { isLoggedIn, timezone, expiryDate, lineCount: lines.length };
+}
+
+export async function getCookieInfo(): Promise<CookieInfo | null> {
+  try {
+    const content = await readFile(COOKIES_FILE, "utf-8");
+    return extractCookieInfo(content);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCookies(content: string): Promise<CookieInfo> {
   const lines = content.split("\n").map(l => l.trim()).filter(Boolean);
   const hasCookieLines = lines.some(l => l.includes(".youtube.com") || l.includes("google.com"));
 
@@ -27,6 +87,44 @@ export async function saveCookies(content: string): Promise<void> {
   }
 
   await writeFile(COOKIES_FILE, content, "utf-8");
+  return extractCookieInfo(content);
+}
+
+/** نتيجة التحقق */
+export type ValidateResult =
+  | { status: "valid" }
+  | { status: "bot_suspected"; warning: string }
+  | { status: "invalid"; error: string }
+  | { status: "error"; error: string };
+
+export async function validateCookies(): Promise<ValidateResult> {
+  try {
+    await execFileAsync(
+      "yt-dlp",
+      [
+        "--cookies", COOKIES_FILE,
+        "--print", "title",
+        "--no-playlist",
+        "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+      ],
+      { timeout: 30_000, encoding: "utf8" as BufferEncoding },
+    );
+    return { status: "valid" };
+  } catch (err: any) {
+    const stderr: string = typeof err?.stderr === "string"
+      ? err.stderr
+      : (err?.stderr ? Buffer.from(err.stderr).toString("utf8") : "");
+    const msg: string = stderr + (err?.message ?? "");
+    const lower = msg.toLowerCase();
+
+    if (lower.includes("confirm you") || lower.includes("not a bot") || lower.includes("unusual activity")) {
+      return { status: "bot_suspected", warning: "يوتيوب يشك في بيئة السيرفر — الكوكيز قد تعمل مع الفيديو مباشرةً" };
+    }
+    if (lower.includes("sign in") || lower.includes("login required") || lower.includes("private video")) {
+      return { status: "invalid", error: "الكوكيز منتهية الصلاحية أو غير صحيحة" };
+    }
+    return { status: "error", error: "تعذّر التحقق — جرّب تشغيل فيديو مباشرةً" };
+  }
 }
 
 export async function deleteCookies(): Promise<void> {

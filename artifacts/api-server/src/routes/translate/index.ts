@@ -3,7 +3,7 @@ import { createReadStream, existsSync } from "fs";
 import { ProcessVideoBody, GetJobStatusParams } from "@workspace/api-zod";
 import { createJob, getJob } from "./jobs.js";
 import { processVideoSegment, getSentenceAudioPath, TTS_VOICES, getVideoInfo } from "./processor.js";
-import { saveCookies, deleteCookies, hasCookies } from "./cookies.js";
+import { saveCookies, deleteCookies, hasCookies, getCookieInfo, validateCookies } from "./cookies.js";
 
 const router: IRouter = Router();
 
@@ -22,8 +22,9 @@ router.get("/translate/info", async (req, res) => {
 });
 
 router.get("/translate/cookies/status", async (_req, res) => {
-  const has = await hasCookies();
-  res.json({ hasCookies: has });
+  const has  = await hasCookies();
+  const info = has ? await getCookieInfo() : null;
+  res.json({ hasCookies: has, info });
 });
 
 router.post("/translate/cookies", async (req, res) => {
@@ -33,11 +34,25 @@ router.post("/translate/cookies", async (req, res) => {
     return;
   }
   try {
-    await saveCookies(cookies.trim());
-    res.json({ success: true, message: "تم حفظ الكوكيز بنجاح ✅" });
+    const info = await saveCookies(cookies.trim());
+    res.json({ success: true, message: "تم حفظ الكوكيز بنجاح ✅", info });
   } catch (err: any) {
     res.status(400).json({ error: err?.message || "فشل حفظ الكوكيز" });
   }
+});
+
+router.post("/translate/cookies/validate", async (_req, res) => {
+  const has = await hasCookies();
+  if (!has) {
+    res.status(400).json({ status: "invalid", error: "لا توجد كوكيز محفوظة" });
+    return;
+  }
+  const result = await validateCookies();
+  // حذف تلقائي فقط عند الكوكيز المنتهية/غير الصحيحة
+  if (result.status === "invalid") {
+    await deleteCookies();
+  }
+  res.json(result);
 });
 
 router.delete("/translate/cookies", async (_req, res) => {

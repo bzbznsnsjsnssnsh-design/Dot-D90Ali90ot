@@ -60,6 +60,13 @@ interface AiMessage {
   text: string;
 }
 
+interface CookieInfo {
+  isLoggedIn: boolean;
+  timezone:   string | null;
+  expiryDate: string | null;
+  lineCount:  number;
+}
+
 // Stable session ID for this browser tab (cleared on page reload)
 const AI_SESSION_ID = `web-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
@@ -109,11 +116,12 @@ async function fetchStatus(jobId: string) {
   return r.json();
 }
 
-async function fetchCookiesStatus(): Promise<boolean> {
+async function fetchCookiesStatus(): Promise<{ has: boolean; info: CookieInfo | null }> {
   try {
     const r = await fetch('/api/translate/cookies/status');
-    return (await r.json()).hasCookies === true;
-  } catch { return false; }
+    const d = await r.json();
+    return { has: d.hasCookies === true, info: d.info ?? null };
+  } catch { return { has: false, info: null }; }
 }
 
 async function fetchVideoInfo(videoUrl: string): Promise<string | null> {
@@ -124,14 +132,27 @@ async function fetchVideoInfo(videoUrl: string): Promise<string | null> {
   } catch { return null; }
 }
 
-async function postCookies(content: string): Promise<{ success: boolean; message: string }> {
+async function postCookies(content: string): Promise<{ success: boolean; message: string; info?: CookieInfo }> {
   const r = await fetch('/api/translate/cookies', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ cookies: content }),
   });
   const d = await r.json();
   if (!r.ok) return { success: false, message: d.error || 'فشل الحفظ' };
-  return { success: true, message: d.message };
+  return { success: true, message: d.message, info: d.info };
+}
+
+type ValidateStatus = 'valid' | 'bot_suspected' | 'invalid' | 'error';
+interface ValidateResult {
+  status: ValidateStatus;
+  warning?: string;
+  error?: string;
+}
+async function validateCookiesReq(): Promise<ValidateResult> {
+  try {
+    const r = await fetch('/api/translate/cookies/validate', { method: 'POST' });
+    return await r.json();
+  } catch { return { status: 'error', error: 'خطأ في الاتصال' }; }
 }
 
 async function deleteCookiesReq() {
@@ -302,6 +323,10 @@ export default function Home() {
   const [cookieText,          setCookieText]         = useState('');
   const [hasCookies,          setHasCookies]         = useState(false);
   const [cookiesSaving,       setCookiesSaving]      = useState(false);
+  const [cookieInfo,          setCookieInfo]         = useState<CookieInfo | null>(null);
+  const [cookieValidating,    setCookieValidating]   = useState(false);
+  const [cookieValidStatus,   setCookieValidStatus]  = useState<ValidateStatus | null>(null);
+  const [cookieValidMsg,      setCookieValidMsg]     = useState<string | null>(null);
   const [muteOriginal,        setMuteOriginal]       = useState(true);  // كتم الصوت الأصلي
 
   // ── AI chat state ─────────────────────────────────────────────────────────
@@ -312,7 +337,12 @@ export default function Home() {
 
   const { data: modelsData } = useGetTtsModels();
 
-  useEffect(() => { fetchCookiesStatus().then(setHasCookies); }, []);
+  useEffect(() => {
+    fetchCookiesStatus().then(({ has, info }) => {
+      setHasCookies(has);
+      setCookieInfo(info);
+    });
+  }, []);
 
   useEffect(() => {
     if (modelsData?.voices?.length && !selectedVoice)
@@ -948,16 +978,48 @@ export default function Home() {
     const result = await postCookies(cookieText.trim());
     setCookiesSaving(false);
     if (result.success) {
+      setHasCookies(true);
+      setCookieInfo(result.info ?? null);
+      setCookieValidStatus(null);
+      setCookieValidMsg(null);
+      setCookieText('');
       toast({ title: result.message });
-      setHasCookies(true); setCookieText('');
+      handleValidateCookies();
     } else {
       toast({ title: 'خطأ', description: result.message, variant: 'destructive' });
+    }
+  };
+
+  const handleValidateCookies = async () => {
+    setCookieValidating(true);
+    setCookieValidStatus(null);
+    setCookieValidMsg(null);
+    const res = await validateCookiesReq();
+    setCookieValidating(false);
+    setCookieValidStatus(res.status);
+    if (res.status === 'valid') {
+      setCookieValidMsg(null);
+      toast({ title: '✅ الكوكيز صالحة وتعمل مع يوتيوب' });
+    } else if (res.status === 'bot_suspected') {
+      setCookieValidMsg(res.warning ?? null);
+      toast({ title: '⚠️ قد تعمل الكوكيز', description: res.warning });
+    } else if (res.status === 'invalid') {
+      setCookieValidMsg(res.error ?? 'غير صالحة');
+      setHasCookies(false);
+      setCookieInfo(null);
+      toast({ title: '❌ كوكيز منتهية', description: res.error, variant: 'destructive' });
+    } else {
+      setCookieValidMsg(res.error ?? 'تعذّر التحقق');
+      toast({ title: '⚠️ ' + (res.error ?? 'تعذّر التحقق') });
     }
   };
 
   const handleDeleteCookies = async () => {
     await deleteCookiesReq();
     setHasCookies(false);
+    setCookieInfo(null);
+    setCookieValidStatus(null);
+    setCookieValidMsg(null);
     toast({ title: 'تم حذف الكوكيز' });
   };
 
@@ -1524,19 +1586,89 @@ export default function Home() {
               <p className="text-xs text-slate-500 mt-3">
                 إذا طلب يوتيوب تسجيل الدخول، أضف كوكيز المتصفح هنا (Netscape format).
               </p>
-              {hasCookies ? (
-                <div className="flex items-center justify-between bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
-                  <span className="text-xs text-emerald-400">✅ كوكيز محفوظة وجاهزة</span>
-                  <Button
-                    size="sm" variant="ghost"
-                    onClick={handleDeleteCookies}
-                    className="text-red-400 hover:text-red-300 hover:bg-red-500/10 h-7 gap-1"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                    حذف
-                  </Button>
+
+              {/* ── حالة الكوكيز المحفوظة ── */}
+              {hasCookies && cookieInfo ? (
+                <div className="space-y-2">
+                  {/* معلومات الكوكيز */}
+                  <div className="bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-slate-300">كوكيز يوتيوب</span>
+                      <Button
+                        size="sm" variant="ghost"
+                        onClick={handleDeleteCookies}
+                        className="text-red-400 hover:text-red-300 hover:bg-red-500/10 h-6 px-2 gap-1 text-xs"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        حذف
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
+                      <span className="text-slate-500">تسجيل الدخول</span>
+                      <span className={cookieInfo.isLoggedIn ? 'text-emerald-400' : 'text-red-400'}>
+                        {cookieInfo.isLoggedIn ? '✅ مسجّل الدخول' : '❌ غير مسجّل'}
+                      </span>
+                      {cookieInfo.timezone && (
+                        <>
+                          <span className="text-slate-500">المنطقة الزمنية</span>
+                          <span className="text-slate-300 dir-ltr text-left">{cookieInfo.timezone}</span>
+                        </>
+                      )}
+                      {cookieInfo.expiryDate && (
+                        <>
+                          <span className="text-slate-500">تنتهي في</span>
+                          <span className="text-slate-300">{cookieInfo.expiryDate}</span>
+                        </>
+                      )}
+                      <span className="text-slate-500">عدد السطور</span>
+                      <span className="text-slate-300">{cookieInfo.lineCount}</span>
+                    </div>
+                  </div>
+
+                  {/* حالة التحقق */}
+                  {cookieValidating ? (
+                    <div className="flex items-center gap-2 bg-blue-500/10 border border-blue-500/20 rounded-lg px-3 py-2">
+                      <Loader2 className="w-3 h-3 animate-spin text-blue-400" />
+                      <span className="text-xs text-blue-400">جاري التحقق من صلاحية الكوكيز مع يوتيوب…</span>
+                    </div>
+                  ) : cookieValidStatus === 'valid' ? (
+                    <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="text-xs text-emerald-400">✅ الكوكيز صالحة وتعمل مع يوتيوب</span>
+                    </div>
+                  ) : cookieValidStatus === 'bot_suspected' ? (
+                    <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 space-y-1">
+                      <span className="text-xs text-amber-400 block">⚠️ {cookieValidMsg}</span>
+                      <Button onClick={handleValidateCookies} size="sm" variant="ghost"
+                        className="text-amber-400 hover:text-amber-300 h-6 px-2 text-[11px]">
+                        إعادة التحقق
+                      </Button>
+                    </div>
+                  ) : cookieValidStatus === 'invalid' ? (
+                    <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+                      <span className="text-xs text-red-400 block">❌ {cookieValidMsg} — تم حذفها تلقائياً</span>
+                    </div>
+                  ) : cookieValidStatus === 'error' ? (
+                    <div className="bg-slate-700/40 border border-slate-600 rounded-lg px-3 py-2 space-y-1">
+                      <span className="text-xs text-slate-400 block">⚠️ {cookieValidMsg}</span>
+                      <Button onClick={handleValidateCookies} size="sm" variant="ghost"
+                        className="text-slate-400 hover:text-slate-300 h-6 px-2 text-[11px]">
+                        إعادة التحقق
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      onClick={handleValidateCookies}
+                      size="sm" variant="outline"
+                      className="w-full border-slate-700 text-slate-300 hover:bg-slate-800 text-xs h-8"
+                    >
+                      <CheckCircle2 className="w-3 h-3 ml-1" />
+                      تحقق من صلاحية الكوكيز
+                    </Button>
+                  )}
                 </div>
               ) : (
+                /* ── إدخال كوكيز جديدة ── */
                 <div className="space-y-2">
                   <Textarea
                     value={cookieText}
