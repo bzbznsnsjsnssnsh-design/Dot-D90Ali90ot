@@ -1,11 +1,16 @@
 import { writeFile, unlink, access, readFile } from "fs/promises";
 import { join } from "path";
-import { tmpdir } from "os";
-import { constants } from "fs";
+import { tmpdir, homedir } from "os";
+import { constants, existsSync } from "fs";
 import { execFile } from "child_process";
 import { promisify } from "util";
 
 const execFileAsync = promisify(execFile);
+
+const _pythonLibsBin = join(homedir(), "workspace", ".pythonlibs", "bin");
+const YT_DLP_BIN = existsSync(join(_pythonLibsBin, "yt-dlp"))
+  ? join(_pythonLibsBin, "yt-dlp")
+  : "yt-dlp";
 
 const COOKIES_FILE = join(tmpdir(), "yt-cookies.txt");
 
@@ -100,14 +105,15 @@ export type ValidateResult =
 export async function validateCookies(): Promise<ValidateResult> {
   try {
     await execFileAsync(
-      "yt-dlp",
+      YT_DLP_BIN,
       [
         "--cookies", COOKIES_FILE,
+        "--js-runtimes", "node",
         "--print", "title",
         "--no-playlist",
         "https://www.youtube.com/watch?v=jNQXAC9IVRw",
       ],
-      { timeout: 30_000, encoding: "utf8" as BufferEncoding },
+      { timeout: 40_000, encoding: "utf8" as BufferEncoding },
     );
     return { status: "valid" };
   } catch (err: any) {
@@ -117,13 +123,16 @@ export async function validateCookies(): Promise<ValidateResult> {
     const msg: string = stderr + (err?.message ?? "");
     const lower = msg.toLowerCase();
 
-    if (lower.includes("confirm you") || lower.includes("not a bot") || lower.includes("unusual activity")) {
-      return { status: "bot_suspected", warning: "يوتيوب يشك في بيئة السيرفر — الكوكيز قد تعمل مع الفيديو مباشرةً" };
+    // With --js-runtimes node, n-challenge is solved, so "sign in" / "bot" truly means auth problem
+    if (lower.includes("sign in") || lower.includes("login required")
+        || lower.includes("not a bot") || lower.includes("confirm you")
+        || lower.includes("unusual activity") || lower.includes("private video")) {
+      return { status: "invalid", error: "الكوكيز لا تحتوي على بيانات تسجيل دخول — أضف كوكيز SID أو __Secure-1PSID" };
     }
-    if (lower.includes("sign in") || lower.includes("login required") || lower.includes("private video")) {
-      return { status: "invalid", error: "الكوكيز منتهية الصلاحية أو غير صحيحة" };
+    if (lower.includes("only images") || lower.includes("no video formats")) {
+      return { status: "bot_suspected", warning: "يوتيوب يحجب التنزيل من السيرفر — الكوكيز موجودة لكن قد لا تكفي" };
     }
-    return { status: "error", error: "تعذّر التحقق — جرّب تشغيل فيديو مباشرةً" };
+    return { status: "error", error: "تعذّر التحقق: " + msg.slice(0, 120) };
   }
 }
 

@@ -40,11 +40,16 @@ function discoverNixBin(pkgPattern: string, excludePatterns: string[] = ["-dist"
   return null;
 }
 
-const ytDlpBinDir = discoverNixBin("yt-dlp", ["-dist", "python"]);
-if (ytDlpBinDir && !process.env.PATH?.includes(ytDlpBinDir)) {
-  process.env.PATH = `${ytDlpBinDir}:${process.env.PATH || ""}`;
-  logger.info({ ytDlpBinDir }, "Added yt-dlp to PATH");
-}
+// Use pythonlibs yt-dlp (has yt_dlp_ejs installed) — do NOT prepend Nix yt-dlp to PATH
+// so pythonlibs version always wins. Keep discoveryfor ffmpeg/ffprobe only.
+const YT_DLP_BIN = existsSync(join(pythonLibsPath, "yt-dlp"))
+  ? join(pythonLibsPath, "yt-dlp")
+  : "yt-dlp";
+
+// JS solver args — yt-dlp ≥ 2026.03 requires explicit runtime for n-challenge
+const YT_DLP_JS_ARGS = ["--js-runtimes", "node"];
+
+logger.info({ YT_DLP_BIN }, "Using yt-dlp binary");
 
 function discoverPython3(): string | null {
   const candidates = [
@@ -535,7 +540,7 @@ async function downloadAudioSegment(
     [],
   ]) {
     try {
-      await execFileAsync("yt-dlp", [
+      await execFileAsync(YT_DLP_BIN, [
         "-f", "bestaudio[ext=m4a]/bestaudio/best",
         "-x", "--audio-format", "mp3", "--audio-quality", "0",
         "--download-sections", sectionArg,
@@ -544,6 +549,7 @@ async function downloadAudioSegment(
         "--no-playlist",
         "--no-check-certificates",
         "--no-part",
+        ...YT_DLP_JS_ARGS,
         ...clientArgs,
         ...cookiesArgs,
         videoUrl,
@@ -568,13 +574,14 @@ async function downloadAudioSegment(
       [],
     ]) {
       try {
-        await execFileAsync("yt-dlp", [
+        await execFileAsync(YT_DLP_BIN, [
           "-f", "bestaudio[ext=m4a]/bestaudio/best",
           "-x", "--audio-format", "mp3", "--audio-quality", "0",
           "-o", tmpFull,
           "--no-playlist",
           "--no-check-certificates",
           "--no-part",
+          ...YT_DLP_JS_ARGS,
           ...clientArgs,
           ...cookiesArgs,
           videoUrl,
@@ -762,11 +769,12 @@ async function transcribeLocalWhisperJSON(
 export async function getVideoInfo(videoUrl: string): Promise<{ title: string | null }> {
   try {
     const safeUrl = cleanYouTubeUrl(videoUrl);
-    const { stdout } = await execFileAsync("yt-dlp", [
+    const { stdout } = await execFileAsync(YT_DLP_BIN, [
       "--print", "%(title)s",
       "--no-playlist",
       "--no-check-certificates",
       "--socket-timeout", "10",
+      ...YT_DLP_JS_ARGS,
       safeUrl,
     ], { timeout: 20_000 });
     const title = stdout.trim();

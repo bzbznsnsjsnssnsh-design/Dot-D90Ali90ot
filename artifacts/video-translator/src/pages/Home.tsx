@@ -1005,9 +1005,11 @@ export default function Home() {
       toast({ title: '⚠️ قد تعمل الكوكيز', description: res.warning });
     } else if (res.status === 'invalid') {
       setCookieValidMsg(res.error ?? 'غير صالحة');
+      await deleteCookiesReq();
       setHasCookies(false);
       setCookieInfo(null);
-      toast({ title: '❌ كوكيز منتهية', description: res.error, variant: 'destructive' });
+      setCookieValidStatus('invalid');
+      toast({ title: '❌ كوكيز غير صالحة', description: res.error, variant: 'destructive' });
     } else {
       setCookieValidMsg(res.error ?? 'تعذّر التحقق');
       toast({ title: '⚠️ ' + (res.error ?? 'تعذّر التحقق') });
@@ -1583,9 +1585,21 @@ export default function Home() {
 
           {showCookies && (
             <div className="px-4 pb-4 space-y-3 border-t border-slate-800">
-              <p className="text-xs text-slate-500 mt-3">
-                إذا طلب يوتيوب تسجيل الدخول، أضف كوكيز المتصفح هنا (Netscape format).
-              </p>
+              <div className="mt-3 space-y-2">
+                <p className="text-xs text-slate-400">
+                  يوتيوب يحجب التنزيل من السيرفر — الكوكيز ضرورية لتجاوز الحماية.
+                </p>
+                <div className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 space-y-1.5 text-[11px]">
+                  <p className="text-amber-400 font-medium">📋 كيفية الحصول على الكوكيز الصحيحة:</p>
+                  <ol className="text-slate-400 space-y-1 list-decimal list-inside">
+                    <li>ثبّت إضافة المتصفح <span className="text-slate-300 font-mono">"Get cookies.txt LOCALLY"</span></li>
+                    <li>افتح يوتيوب وتأكد من تسجيل دخولك</li>
+                    <li>اضغط على الإضافة واختر <span className="text-slate-300">Export → youtube.com</span></li>
+                    <li>انسخ المحتوى كاملاً والصقه هنا</li>
+                  </ol>
+                  <p className="text-slate-500">⚠️ يجب أن تحتوي على كوكيز <span className="text-slate-300 font-mono">SID</span> أو <span className="text-slate-300 font-mono">__Secure-1PSID</span></p>
+                </div>
+              </div>
 
               {/* ── حالة الكوكيز المحفوظة ── */}
               {hasCookies && cookieInfo ? (
