@@ -10,6 +10,7 @@ import { logger } from "../../lib/logger.js";
 import { updateJob, getJob, type StoredSentence } from "./jobs.js";
 import { synthesizeEdgeTTS, EDGE_TTS_VOICES } from "./edge-tts.js";
 import { hasCookies, getCookiesPath } from "./cookies.js";
+import { hasGeminiCookies, getGeminiCookiesPath } from "./gemini-cookies.js";
 import { addTranslationLog } from "./translation-logs.js";
 import OpenAI from "openai";
 
@@ -143,7 +144,7 @@ export function getSentenceAudioPath(jobId: string, idx: number): string | undef
 
 export { EDGE_TTS_VOICES as TTS_VOICES };
 
-export type TranslationEngine = "openai" | "pollinations";
+export type TranslationEngine = "openai" | "pollinations" | "gemini";
 
 interface ProcessOptions {
   jobId: string;
@@ -396,6 +397,53 @@ async function translateWithMyMemory(text: string): Promise<string> {
   return result;
 }
 
+// ── Translation via Gemini (via browser cookies + Python subprocess) ──────────
+async function translateWithGemini(
+  currentText: string,
+  prevText:    string,
+  nextText:    string,
+): Promise<string> {
+  const hasCookies = await hasGeminiCookies();
+  if (!hasCookies) {
+    throw new Error("Gemini: لا توجد كوكيز Gemini محفوظة — يرجى إضافتها أولاً");
+  }
+
+  const pyBin = existsSync(python3Bin) ? python3Bin : "python3";
+  const pyArgs = [
+    geminiTranslateScriptPath,
+    "--cookies", getGeminiCookiesPath(),
+    "--text",    currentText,
+  ];
+  if (prevText) pyArgs.push("--prev", prevText);
+  if (nextText) pyArgs.push("--next", nextText);
+
+  const pyEnv = pythonLdLibraryPath
+    ? { ...process.env, LD_LIBRARY_PATH: pythonLdLibraryPath }
+    : process.env;
+
+  const { stdout, stderr } = await new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
+    execFile(
+      pyBin,
+      pyArgs,
+      { timeout: 60_000, maxBuffer: 2 * 1024 * 1024, env: pyEnv },
+      (err, stdout, stderr) => {
+        if (err) {
+          reject(Object.assign(err, { stderr }));
+        } else {
+          resolve({ stdout, stderr });
+        }
+      },
+    );
+  });
+
+  if (stderr) logger.debug({ preview: stderr.slice(0, 300) }, "Gemini translate stderr");
+
+  const result = stdout.trim();
+  if (!result) throw new Error("Gemini returned empty translation");
+
+  return result;
+}
+
 // ── Translation via OpenAI ────────────────────────────────────────────────────
 async function translateWithOpenAI(
   systemPrompt: string,
@@ -440,26 +488,14 @@ async function translateText(opts: {
   try {
     if (engine === "openai") {
       if (!isOpenAIConfigured()) {
-        // Fall back to Pollinations if OpenAI key not set
-        logger.info({ jobId }, "OpenAI not configured, falling back to Pollinations");
-        translated = await translateWithPollinations(prevText, currentText, nextText);
-      } else {
-        translated = await translateWithOpenAI(systemPrompt, userMessage);
+        throw new Error("OpenAI: مفتاح API غير مُهيّأ — يرجى ضبط OPENAI_API_KEY أولاً");
       }
+      translated = await translateWithOpenAI(systemPrompt, userMessage);
+    } else if (engine === "gemini") {
+      translated = await translateWithGemini(currentText, prevText, nextText);
     } else {
-      // pollinations (default) → OpenAI (if key) → MyMemory (always free)
-      try {
-        translated = await translateWithPollinations(prevText, currentText, nextText);
-      } catch (pollErr: any) {
-        logger.warn({ jobId, err: pollErr?.message }, "Pollinations failed, trying next fallback");
-        if (isOpenAIConfigured()) {
-          translated = await translateWithOpenAI(systemPrompt, userMessage);
-        } else {
-          // MyMemory: free, no key needed, fast, reliable
-          logger.info({ jobId, i: sentenceIndex }, "Falling back to MyMemory translation");
-          translated = await translateWithMyMemory(currentText);
-        }
-      }
+      // pollinations — strict: no cross-engine fallback
+      translated = await translateWithPollinations(prevText, currentText, nextText);
     }
 
     // Update glossary with extracted terms from this sentence
@@ -478,7 +514,7 @@ async function translateText(opts: {
   // ── Log this translation operation ───────────────────────────────────────
   addTranslationLog({
     timestamp:     new Date().toISOString(),
-    engine:        engine === "openai" ? "OpenAI GPT" : "Pollinations AI",
+    engine:        engine === "openai" ? "OpenAI GPT" : engine === "gemini" ? "Gemini" : "Pollinations AI",
     videoLanguage: videoLanguage || "auto",
     originalText:  currentText,
     prevSentence:  prevText,
@@ -656,6 +692,10 @@ async function applyAtempo(inputPath: string, rate: number, outputPath: string):
     "-y", outputPath,
   ], { timeout: 30_000 });
 }
+
+const geminiTranslateScriptPath = join(
+  workspaceRoot, "artifacts", "api-server", "src", "gemini_translate.py"
+);
 
 const whisperScriptPath = join(
   workspaceRoot, "artifacts", "api-server", "src", "whisper_local.py"

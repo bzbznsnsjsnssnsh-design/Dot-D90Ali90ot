@@ -25,7 +25,7 @@ export const ProcessVideoBody = zod.object({
   "videoUrl": zod.string().describe('YouTube video URL'),
   "startTime": zod.number().describe('Start time in seconds'),
   "voice": zod.string().describe('Edge TTS voice name'),
-  "translationEngine": zod.enum(['openai', 'pollinations']).optional().describe('Translation engine to use (openai, pollinations)'),
+  "translationEngine": zod.enum(['openai', 'pollinations', 'gemini']).optional().describe('Translation engine to use (openai, pollinations, gemini)'),
   "forceAudioExtraction": zod.boolean().optional().describe('Skip captions and extract audio directly for AI transcription'),
   "sourceLanguage": zod.string().optional().describe('ISO language code of the video\'s original language (e.g. en, fr, ar). Omit for auto-detect.')
 })

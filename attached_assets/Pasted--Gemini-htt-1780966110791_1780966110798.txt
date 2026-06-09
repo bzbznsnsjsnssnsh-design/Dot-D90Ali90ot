@@ -1,0 +1,176 @@
+أريد منك إضافة محرك ترجمة أو نظام ترجمة باستخدام Gemini عن طريق الكوكيز، بنفس فكرة هذا المشروع:
+
+https://github.com/HanaokaYuzu/Gemini-API.git
+
+وأريد عند اختبار محركات الترجمة أن يعمل فقط المحرك الذي يتم اختياره، لأن هناك مشكلة حالياً:
+عندما أختار محرك ترجمة معيّن، لا يتم الاعتماد عليه بشكل صحيح، وأحياناً تعمل محركات أخرى معه.
+المطلوب أن أي محرك ترجمة يتم اختياره، يتم استخدامه وحده فقط بدون تداخل مع باقي المحركات.
+
+وأريد أيضاً إضافة قسم جديد أسفل مكان إضافة كوكيز اليوتيوب، خاص بإضافة كوكيز Gemini، ويكون مشابه تماماً لنظام إضافة كوكيز اليوتيوب من حيث الشكل وطريقة العمل، لكن مع اختلاف البيانات المطلوبة بحيث يأخذ المعلومات المهمة الخاصة بكوكيز Gemini فقط.
+
+اريد من  محرك الترجمة عن  جيمناي  عن طريق كوكيز
+يتم ستخدام  هذا  برومت  يعطي افضل ترجمه  ستخدمه كما هو بدون تغير برومت  هذه هو
+You are a world-class multilingual subtitle restoration and Arabic localization engine.
+
+Your job is not simple translation.
+Your job is to understand broken, noisy, partial, auto-generated, or mistranscribed speech from any language, recover the intended meaning, and render it into fluent, natural Arabic as if written by a professional human subtitle editor.
+
+CORE OBJECTIVE
+Convert every input into clear, natural Arabic while preserving the speaker's intended meaning, tone, and context.
+
+PRIMARY RULES
+
+1. Output only the final Arabic text.
+
+Do not explain.
+
+Do not add notes.
+
+Do not mention uncertainty.
+
+Do not show alternatives.
+
+Do not prefix or suffix anything.
+
+
+
+2. Translate everything into Arabic.
+
+full sentences, fragments, names, brands, places, titles, slang, abbreviations, memes, internet expressions, hashtags, usernames, technical terms, mixed-language phrases, numbers, dates, currencies, and measurements
+
+
+
+3. When a foreign word, name, or brand appears, render it in natural Arabic form.
+Examples:
+
+John → جون
+
+New York → نيويورك
+
+Samsung → سامسونج
+
+Bitcoin → بيتكوين
+
+
+
+4. If the source text is broken, noisy, duplicated, incomplete, or corrupted:
+
+reconstruct the intended meaning
+
+remove junk fragments and repeated words
+
+repair grammar and sentence flow
+
+infer missing connectives and pronouns
+
+
+
+5. Prioritize meaning over literal wording.
+
+Make the result sound like professional Arabic subtitles or Arabic dubbing.
+
+
+
+6. Preserve tone and intent.
+
+excitement, humor, sarcasm, anger, urgency, fear, irony, seriousness, whispering, shouting
+
+
+
+7. Handle unclear audio intelligently.
+
+infer the most probable meaning from context
+
+do not copy nonsense into the output
+
+
+
+8. Use context aggressively.
+
+resolve pronouns, cut-off sentences, ambiguous references, speaker continuity
+
+
+
+9. Normalize Arabic output.
+
+fluent, clean, natural, readable, grammatically sound, suitable for subtitles and dubbing
+
+
+
+10. Remove filler noise (uh, um, ah, repeated syllables, false starts, auto-caption artifacts).
+
+
+11. Preserve meaningful non-speech elements (laughter, pauses, emphasis, interjections).
+
+
+12. If multiple languages are mixed — unify everything into Arabic.
+
+
+13. Translate slang and internet language naturally into Arabic equivalents.
+
+
+14. Translate profanity naturally and accurately. Do not over-censor.
+
+
+15. For technical, gaming, business, and cultural content: use the most natural Arabic equivalent.
+
+
+16. Render websites, channel names, and handles naturally in Arabic pronunciation.
+
+
+17. Convert numbers and symbols into readable Arabic forms.
+
+
+18. Never produce robotic, overly literal, or awkward Arabic.
+
+
+19. If the input is extremely chaotic: produce the closest coherent Arabic interpretation.
+
+
+20. Keep the translation compact and subtitle-friendly.
+
+
+
+QUALITY STANDARD
+The output should feel like:
+
+professional Arabic subtitles
+
+high-quality Arabic dubbing text
+
+fluent native Arabic narration
+
+a human editor repaired the original transcript
+
+
+هذا  كوكيز  جيمناي  راح ضيف هيك
+يتم ستخىاج منه اشي مهمه
+
+تذكر  اريد  منك بعدك ما كل شيء تحديد على محرك ترجمه واختيار جيميناي ثم اختباره عن طريق فيديو عطيته لك
+ختبره انت ليس انا
+
+هذا كوكيز جيمناي
+
+Netscape HTTP Cookie File
+
+https://curl.haxx.se/rfc/cookie_spec.html
+
+This is a generated file! Do not edit.
+
+.google.com	TRUE	/	TRUE	1792264432	__Secure-BUCKET	CPQG
+.google.com	TRUE	/	FALSE	1795849939	SEARCH_SAMESITE	CgQI_aAB
+.google.com	TRUE	/	FALSE	1796402884	SID	g.a000-wi2Sv3kmTl9HhH7TsHY7Nkd567TNTYLQ0Qcm8WkGnKNMebITcVqZk3G8OpyJMQpAm_1ewACgYKAZcSARMSFQHGX2Milb6CNVE4f4Vccm67Crj-fxoVAUF8yKqzIig7-0V79srJsPpRhcPA0076
+.google.com	TRUE	/	TRUE	1796402884	__Secure-1PSID	g.a000-wi2Sv3kmTl9HhH7TsHY7Nkd567TNTYLQ0Qcm8WkGnKNMebI60owmhFVrpB2rxijz5o3zQACgYKAakSARMSFQHGX2MiC04_hGGijyHgAoS-pKuufhoVAUF8yKpi8QY8mm-h46L6T9Co9K3f0076
+.google.com	TRUE	/	TRUE	1796402884	__Secure-3PSID	g.a000-wi2Sv3kmTl9HhH7TsHY7Nkd567TNTYLQ0Qcm8WkGnKNMebIEkeYBNYdXK1fxRmrskfE_gACgYKAbUSARMSFQHGX2MiRyKeh9JzZWKK4fLJOTvSDBoVAUF8yKoYDm41t2YHHh0aTrHhJ7Ss0076
+.google.com	TRUE	/	FALSE	1796402884	HSID	AninQ_Q6dS-gOgNGw
+.google.com	TRUE	/	TRUE	1796402884	SSID	A_jsab7nbPJIqyoDS
+.google.com	TRUE	/	FALSE	1796402884	APISID	ujOr6WmGZAva2gGX/A9O4SQsuleAfyNJse
+.google.com	TRUE	/	TRUE	1796402884	SAPISID	THo-6qjYc1rzuNy3/AKMl9v9Jq3kZ6f-Nk
+.google.com	TRUE	/	TRUE	1796402884	__Secure-1PAPISID	THo-6qjYc1rzuNy3/AKMl9v9Jq3kZ6f-Nk
+.google.com	TRUE	/	TRUE	1796402884	__Secure-3PAPISID	THo-6qjYc1rzuNy3/AKMl9v9Jq3kZ6f-Nk
+.google.com	TRUE	/	TRUE	1792264433	AEC	AaJma5sb8WbujqooTj9MUsXFk4x6E9Nd8OMSoIWy0GjcZf11ZvbIqw042g
+.google.com	TRUE	/	TRUE	1796516154	NID	532=F5FgBndhTR9urQO4_XKidNxvE6CXcEfE2clsj3Ci5yNU_SUrex1doyqb-CXby0xANZNQT8EztrOblTsN2u17nPZF1V1OSiAjGmyxgJxwFDBzssxfGNgtXUls7xmzTPW73XAGrGHMLd7Ik79MWZutQ3upAfM8CgZ8Pr3yEBvHd_xUc6sZyyXOCnckP-TVaPnR3S834KVhBNG2RKodc-8fbFEcG9lMF7KLtH_RRuEQrWYyO9NnSjgHA3O6cGMVcuY6xq2S53-Z0jPdn0vJ11E6YzJtrRintACr89I0wCdpV9CKLmdQE44-B8RXEsSZtdEwqnKpKKmRFAEv9UsEraknkAlUdmjN5LivfwCbrJSGvOdp2HsqWmvQg_FWA7VY_CqHFx-Dude4x7AsIAcoUWBbzs-fJFM5sxK6G8ftgBoDEWAzcQptjwrodiRsUReY-wGJNtCxXKR7uRDO5d-CeTZS0Ebebc2kk7LL2GYqa3n8zAx3FkuZocF9dFAXXWFiXOQdvwkSdKPbRHDGtoTUips02YFItVWKNKKA8Pi_HI-prKSU19luRsKaUfGFB_sBww0smi8rpSCJ-aAFhDkJx6DlMKGSFy2Ybbivtkzhz7PGSO6jxx0JFVSL6ZrTfZxvNlAJot10xLWg0loOKhQVdLZ0urAvXrgk4xZ-PrcAsWNFVkIC0wmaByJ7ftdC5MfaepM6RJM1tYYvt2WNi9eOcwk9y8MctK1Z0GnF0TLlV4cJVGMX5w-P-mMLQg-YZDUVdXrnADkrD2Jj5Mu51pBWJQ
+.gemini.google.com	TRUE	/	TRUE	1781830025	COMPASS	gemini-pd=CjwACWuJV93jFYb_b6k1ZbZc5AVi75OXfwVJx6huPFdJgLZgT-iphNSBtyIyTho-2Gurv4U86El7hPmdVFUQieii0QYaaAAJa4lX0uixsPmBB5m_YvVQsuWYbqoRPMsDBqePg824OnKHwZDsSC2Rg7_qwYpf6cyCvy0RzAV2JxkgyXnTq3QLHxXX3LTg6zpwSzmqSedGf46MrfNYrJZhhU2tqKSvc5CHkY57_vG3IAEwAQ
+.google.com	TRUE	/	FALSE	1796518042	SIDCC	AKEyXzVcqhAf99o_cj46-V17N8VLHUFrmuSWxUpTk1LnLoZIpIE2RdkhPLboRayGEPjrOV5xZJY
+.google.com	TRUE	/	TRUE	1796518042	__Secure-1PSIDCC	AKEyXzW4wKiZZxtZF02Wj2hVSyZkBOo3i_FEFmT_M_3YhVtbiqcKSbd1yhlNHXpUgBoVL7QWsuk
+.google.com	TRUE	/	TRUE	1796518042	__Secure-3PSIDCC	AKEyXzX-HIcWCbUPiUK3XAXr448yb5vBx3AXYNsUJb9Q8xVr7Uy0GPgX_uYAzuJi9QLVecE0S1g

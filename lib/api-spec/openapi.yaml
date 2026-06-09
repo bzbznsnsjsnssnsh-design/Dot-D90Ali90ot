@@ -190,8 +190,8 @@ components:
           description: Edge TTS voice name
         translationEngine:
           type: string
-          description: Translation engine to use (openai, pollinations)
-          enum: [openai, pollinations]
+          description: Translation engine to use (openai, pollinations, gemini)
+          enum: [openai, pollinations, gemini]
         forceAudioExtraction:
           type: boolean
           description: Skip captions and extract audio directly for AI transcription

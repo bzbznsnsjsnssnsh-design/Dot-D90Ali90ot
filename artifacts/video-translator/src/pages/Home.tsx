@@ -28,7 +28,7 @@ const POLL_MS       = 600;
 const MAX_RETRIES   = 2;
 const NAV_GRACE_MS  = 1500;
 
-type TranslationEngine = 'openai' | 'pollinations';
+type TranslationEngine = 'openai' | 'pollinations' | 'gemini';
 type SentenceStatus    = 'pending' | 'translating' | 'tts' | 'completed' | 'failed';
 
 interface StoredSentence {
@@ -159,6 +159,29 @@ async function deleteCookiesReq() {
   await fetch('/api/translate/cookies', { method: 'DELETE' });
 }
 
+// ── Gemini cookies API ─────────────────────────────────────────────────────────
+async function fetchGeminiCookiesStatus(): Promise<{ has: boolean; info: any | null }> {
+  try {
+    const r = await fetch('/api/translate/gemini-cookies/status');
+    const d = await r.json();
+    return { has: d.hasCookies === true, info: d.info ?? null };
+  } catch { return { has: false, info: null }; }
+}
+
+async function postGeminiCookies(content: string): Promise<{ success: boolean; message: string; info?: any }> {
+  const r = await fetch('/api/translate/gemini-cookies', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cookies: content }),
+  });
+  const d = await r.json();
+  if (!r.ok) return { success: false, message: d.error || 'فشل الحفظ' };
+  return { success: true, message: d.message, info: d.info };
+}
+
+async function deleteGeminiCookiesReq() {
+  await fetch('/api/translate/gemini-cookies', { method: 'DELETE' });
+}
+
 // ─── Whisper supported languages ──────────────────────────────────────────────
 const WHISPER_LANGUAGES: { code: string; name: string; nameAr: string }[] = [
   { code: 'af', name: 'Afrikaans',    nameAr: 'الأفريكانية' },
@@ -266,6 +289,7 @@ const WHISPER_LANGUAGES: { code: string; name: string; nameAr: string }[] = [
 const TRANSLATION_ENGINES: { value: TranslationEngine; label: string; description: string; free: boolean }[] = [
   { value: 'pollinations', label: 'Pollinations AI',  description: 'مجاني • ذكاء اصطناعي',  free: true  },
   { value: 'openai',       label: 'OpenAI GPT',       description: 'دقيق • يحتاج مفتاح',   free: false },
+  { value: 'gemini',       label: 'Gemini',           description: 'جوجل • يحتاج كوكيز',   free: true  },
 ];
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -329,6 +353,13 @@ export default function Home() {
   const [cookieValidMsg,      setCookieValidMsg]     = useState<string | null>(null);
   const [muteOriginal,        setMuteOriginal]       = useState(true);  // كتم الصوت الأصلي
 
+  // ── Gemini cookies state ───────────────────────────────────────────────────
+  const [showGeminiCookies,   setShowGeminiCookies]  = useState(false);
+  const [geminiCookieText,    setGeminiCookieText]   = useState('');
+  const [hasGeminiCookies,    setHasGeminiCookies]   = useState(false);
+  const [geminiCookiesSaving, setGeminiCookiesSaving]= useState(false);
+  const [geminiCookieInfo,    setGeminiCookieInfo]   = useState<any | null>(null);
+
   // ── AI chat state ─────────────────────────────────────────────────────────
   const [showAiPanel,   setShowAiPanel]   = useState(false);
   const [aiMessages,    setAiMessages]    = useState<AiMessage[]>([]);
@@ -341,6 +372,10 @@ export default function Home() {
     fetchCookiesStatus().then(({ has, info }) => {
       setHasCookies(has);
       setCookieInfo(info);
+    });
+    fetchGeminiCookiesStatus().then(({ has, info }) => {
+      setHasGeminiCookies(has);
+      setGeminiCookieInfo(info);
     });
   }, []);
 
@@ -1025,6 +1060,28 @@ export default function Home() {
     toast({ title: 'تم حذف الكوكيز' });
   };
 
+  const handleSaveGeminiCookies = async () => {
+    if (!geminiCookieText.trim()) return;
+    setGeminiCookiesSaving(true);
+    const result = await postGeminiCookies(geminiCookieText.trim());
+    setGeminiCookiesSaving(false);
+    if (result.success) {
+      setHasGeminiCookies(true);
+      setGeminiCookieInfo(result.info ?? null);
+      setGeminiCookieText('');
+      toast({ title: result.message });
+    } else {
+      toast({ title: 'خطأ', description: result.message, variant: 'destructive' });
+    }
+  };
+
+  const handleDeleteGeminiCookies = async () => {
+    await deleteGeminiCookiesReq();
+    setHasGeminiCookies(false);
+    setGeminiCookieInfo(null);
+    toast({ title: 'تم حذف كوكيز Gemini' });
+  };
+
   // ── Segment sentence summary ───────────────────────────────────────────────
   const getSentenceSummary = (job: SegJob) => {
     if (!job.sentences) return null;
@@ -1699,6 +1756,96 @@ export default function Home() {
                   >
                     {cookiesSaving ? <Loader2 className="w-3 h-3 animate-spin ml-1" /> : null}
                     حفظ الكوكيز
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* ─── GEMINI COOKIES PANEL ─────────────────────────────────────────────── */}
+        <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-900/40">
+          <button
+            onClick={() => setShowGeminiCookies(v => !v)}
+            className="w-full flex items-center justify-between px-4 py-3 text-sm text-slate-400 hover:text-slate-300 hover:bg-slate-800/30 transition-colors"
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-base leading-none">✨</span>
+              <span>كوكيز Gemini</span>
+              {hasGeminiCookies && (
+                <span className="text-[10px] bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded-full">
+                  محفوظة ✓
+                </span>
+              )}
+            </div>
+            {showGeminiCookies ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+
+          {showGeminiCookies && (
+            <div className="px-4 pb-4 space-y-3 border-t border-slate-800">
+              <div className="mt-3 space-y-2">
+                <p className="text-xs text-slate-400">
+                  مطلوبة لاستخدام محرك Gemini — تُستخرج من متصفحك بعد تسجيل الدخول في Google.
+                </p>
+                <div className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 space-y-1.5 text-[11px]">
+                  <p className="text-amber-400 font-medium">📋 كيفية الحصول على كوكيز Gemini:</p>
+                  <ol className="text-slate-400 space-y-1 list-decimal list-inside">
+                    <li>ثبّت إضافة المتصفح <span className="text-slate-300 font-mono">"Get cookies.txt LOCALLY"</span></li>
+                    <li>افتح <span className="text-slate-300 font-mono">gemini.google.com</span> وتأكد من تسجيل دخولك</li>
+                    <li>اضغط على الإضافة واختر <span className="text-slate-300">Export → gemini.google.com</span></li>
+                    <li>انسخ المحتوى كاملاً والصقه هنا</li>
+                  </ol>
+                  <p className="text-slate-500">⚠️ يجب أن تحتوي على <span className="text-slate-300 font-mono">__Secure-1PSID</span> أو <span className="text-slate-300 font-mono">SID</span></p>
+                </div>
+              </div>
+
+              {hasGeminiCookies && geminiCookieInfo ? (
+                <div className="space-y-2">
+                  <div className="bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-slate-300">كوكيز Gemini</span>
+                      <Button
+                        size="sm" variant="ghost"
+                        onClick={handleDeleteGeminiCookies}
+                        className="text-red-400 hover:text-red-300 hover:bg-red-500/10 h-6 px-2 gap-1 text-xs"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        حذف
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
+                      <span className="text-slate-500">التحقق</span>
+                      <span className={geminiCookieInfo.hasAuth ? 'text-emerald-400' : 'text-red-400'}>
+                        {geminiCookieInfo.hasAuth ? '✅ كوكيز صالحة' : '❌ ناقصة'}
+                      </span>
+                      {geminiCookieInfo.expiryDate && (
+                        <>
+                          <span className="text-slate-500">تنتهي في</span>
+                          <span className="text-slate-300">{geminiCookieInfo.expiryDate}</span>
+                        </>
+                      )}
+                      <span className="text-slate-500">عدد السطور</span>
+                      <span className="text-slate-300">{geminiCookieInfo.lineCount}</span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Textarea
+                    value={geminiCookieText}
+                    onChange={e => setGeminiCookieText(e.target.value)}
+                    placeholder={"# Netscape HTTP Cookie File\n.google.com  TRUE  /  ..."}
+                    className="bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-600 font-mono text-xs h-24 resize-none"
+                    dir="ltr"
+                  />
+                  <Button
+                    onClick={handleSaveGeminiCookies}
+                    disabled={geminiCookiesSaving || !geminiCookieText.trim()}
+                    size="sm"
+                    className="w-full bg-violet-600 hover:bg-violet-500"
+                  >
+                    {geminiCookiesSaving ? <Loader2 className="w-3 h-3 animate-spin ml-1" /> : null}
+                    حفظ كوكيز Gemini
                   </Button>
                 </div>
               )}

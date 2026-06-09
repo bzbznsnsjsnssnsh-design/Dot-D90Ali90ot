@@ -10,7 +10,7 @@ export interface HealthStatus {
 }
 
 /**
- * Translation engine to use (openai, pollinations)
+ * Translation engine to use (openai, pollinations, gemini)
  */
 export type ProcessVideoRequestTranslationEngine = typeof ProcessVideoRequestTranslationEngine[keyof typeof ProcessVideoRequestTranslationEngine];
 
@@ -18,6 +18,7 @@ export type ProcessVideoRequestTranslationEngine = typeof ProcessVideoRequestTra
 export const ProcessVideoRequestTranslationEngine = {
   openai: 'openai',
   pollinations: 'pollinations',
+  gemini: 'gemini',
 } as const;
 
 export interface ProcessVideoRequest {
@@ -27,7 +28,7 @@ export interface ProcessVideoRequest {
   startTime: number;
   /** Edge TTS voice name */
   voice: string;
-  /** Translation engine to use (openai, pollinations) */
+  /** Translation engine to use (openai, pollinations, gemini) */
   translationEngine?: ProcessVideoRequestTranslationEngine;
   /** Skip captions and extract audio directly for AI transcription */
   forceAudioExtraction?: boolean;

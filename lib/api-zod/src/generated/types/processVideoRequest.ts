@@ -14,7 +14,7 @@ export interface ProcessVideoRequest {
   startTime: number;
   /** Edge TTS voice name */
   voice: string;
-  /** Translation engine to use (openai, pollinations) */
+  /** Translation engine to use (openai, pollinations, gemini) */
   translationEngine?: ProcessVideoRequestTranslationEngine;
   /** Skip captions and extract audio directly for AI transcription */
   forceAudioExtraction?: boolean;

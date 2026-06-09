@@ -4,6 +4,7 @@ import { ProcessVideoBody, GetJobStatusParams } from "@workspace/api-zod";
 import { createJob, getJob } from "./jobs.js";
 import { processVideoSegment, getSentenceAudioPath, TTS_VOICES, getVideoInfo } from "./processor.js";
 import { saveCookies, deleteCookies, hasCookies, getCookieInfo, validateCookies } from "./cookies.js";
+import { saveGeminiCookies, deleteGeminiCookies, hasGeminiCookies, getGeminiCookieInfo } from "./gemini-cookies.js";
 
 const router: IRouter = Router();
 
@@ -58,6 +59,32 @@ router.post("/translate/cookies/validate", async (_req, res) => {
 router.delete("/translate/cookies", async (_req, res) => {
   await deleteCookies();
   res.json({ success: true, message: "تم حذف الكوكيز" });
+});
+
+// ── Gemini cookies routes ──────────────────────────────────────────────────────
+router.get("/translate/gemini-cookies/status", async (_req, res) => {
+  const has  = await hasGeminiCookies();
+  const info = has ? await getGeminiCookieInfo() : null;
+  res.json({ hasCookies: has, info });
+});
+
+router.post("/translate/gemini-cookies", async (req, res) => {
+  const { cookies } = req.body as { cookies?: string };
+  if (!cookies || typeof cookies !== "string" || cookies.trim().length < 10) {
+    res.status(400).json({ error: "يرجى تقديم محتوى كوكيز Gemini" });
+    return;
+  }
+  try {
+    const info = await saveGeminiCookies(cookies.trim());
+    res.json({ success: true, message: "تم حفظ كوكيز Gemini بنجاح ✅", info });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || "فشل حفظ كوكيز Gemini" });
+  }
+});
+
+router.delete("/translate/gemini-cookies", async (_req, res) => {
+  await deleteGeminiCookies();
+  res.json({ success: true, message: "تم حذف كوكيز Gemini" });
 });
 
 router.post("/translate/process", async (req, res) => {

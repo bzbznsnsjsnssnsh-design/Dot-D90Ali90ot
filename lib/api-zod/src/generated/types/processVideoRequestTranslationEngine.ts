@@ -7,7 +7,7 @@
  */
 
 /**
- * Translation engine to use (openai, pollinations)
+ * Translation engine to use (openai, pollinations, gemini)
  */
 export type ProcessVideoRequestTranslationEngine = typeof ProcessVideoRequestTranslationEngine[keyof typeof ProcessVideoRequestTranslationEngine];
 
@@ -15,4 +15,5 @@ export type ProcessVideoRequestTranslationEngine = typeof ProcessVideoRequestTra
 export const ProcessVideoRequestTranslationEngine = {
   openai: 'openai',
   pollinations: 'pollinations',
+  gemini: 'gemini',
 } as const;
